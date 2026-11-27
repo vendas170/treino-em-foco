@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { useGD } from "@/hooks/use-gd";
 import { ensureAppData } from "@/lib/data";
-import { WORKOUTS } from "@/lib/program-data";
+import { WORKOUTS, type WorkoutLetter } from "@/lib/program-data";
 import { fromISODate, getProgramDay, toISODate, type ProgramDay } from "@/lib/schedule";
 import { cn } from "@/lib/utils";
 
@@ -76,14 +76,17 @@ function CalendarPage() {
           ))}
           {days.map((d) => {
             const iso = toISODate(d);
-            const pd = getProgramDay(program.start_date, iso, program.total_weeks);
-            const st = dayState(pd, sessionFor(iso), today);
+            const sess = sessionFor(iso);
+            const pd = getProgramDay(program.start_date, iso, program.total_weeks, program.cycle_reset);
+            const letter = sess?.status === "completed" ? (sess.workout_letter as WorkoutLetter) : pd.letter;
+            const displayDay = letter !== pd.letter ? { ...pd, letter } : pd;
+            const st = dayState(displayDay, sess, today);
             const inMonth = isSameMonth(d, month);
             return (
               <button
                 key={iso}
-                onClick={() => setSelected(pd)}
-                aria-label={`${format(d, "d 'de' MMMM", { locale: ptBR })}: ${pd.letter ? `Treino ${pd.letter}, ` : ""}${STATE_LABEL[st]}`}
+                onClick={() => setSelected(displayDay)}
+                aria-label={`${format(d, "d 'de' MMMM", { locale: ptBR })}: ${displayDay.letter ? `Treino ${displayDay.letter}, ` : ""}${STATE_LABEL[st]}`}
                 className={cn(
                   "relative flex aspect-square flex-col items-center justify-center rounded-xl border text-sm font-semibold transition-transform active:scale-95",
                   cellTone[st],
@@ -92,7 +95,7 @@ function CalendarPage() {
                 )}
               >
                 <span className="leading-none">{format(d, "d")}</span>
-                {pd.letter && <span className={cn("mt-0.5 font-display text-[11px] font-bold leading-none", st === "completed" ? "" : "text-primary")}>{pd.letter}</span>}
+                {displayDay.letter && <span className={cn("mt-0.5 font-display text-[11px] font-bold leading-none", st === "completed" ? "" : "text-primary")}>{displayDay.letter}</span>}
               </button>
             );
           })}

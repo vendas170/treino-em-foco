@@ -12,8 +12,7 @@ import { useGD } from "@/hooks/use-gd";
 import { ensureAppData } from "@/lib/data";
 import { motivationFor } from "@/lib/motivation";
 import { WORKOUTS, getPhase } from "@/lib/program-data";
-import { completionPercent, fromISODate, getProgramDay, getWeekDays, TOTAL_TRAINING_DAYS } from "@/lib/schedule";
-import { addDays } from "date-fns";
+import { completionPercent, fromISODate, getWeekDays, nextTrainingDay, TOTAL_TRAINING_DAYS } from "@/lib/schedule";
 
 export const Route = createFileRoute("/_gd/")({
   head: () => ({
@@ -34,17 +33,6 @@ export const Route = createFileRoute("/_gd/")({
   ),
 });
 
-function nextTrainingDay(start: string, from: string) {
-  let d = fromISODate(from);
-  for (let i = 1; i <= 7; i++) {
-    d = addDays(d, 1);
-    const pd = getProgramDay(start, d);
-    if (pd.kind === "training") return pd;
-    if (pd.kind === "outside" && pd.date > start) return null;
-  }
-  return null;
-}
-
 function Dashboard() {
   const gd = useGD();
   const { program, profile, todayDay, today, week, weekClamped, phase, completed, sessionFor, prefs } = gd;
@@ -52,7 +40,7 @@ function Dashboard() {
 
   const firstName = (profile?.display_name ?? "").split(" ")[0] || "atleta";
   const pct = completionPercent(completed.length);
-  const days = getWeekDays(program.start_date, weekClamped);
+  const days = getWeekDays(program.start_date, weekClamped, program.cycle_reset);
   const remaining = days.filter((d) => d.kind === "training" && d.date >= today && sessionFor(d.date)?.status !== "completed").length;
   const todaySession = sessionFor(today);
   const phaseInfo = getPhase(phase);
@@ -154,7 +142,7 @@ function TodayCard() {
   }
 
   if (todayDay.kind === "rest") {
-    const next = nextTrainingDay(program.start_date, today);
+    const next = nextTrainingDay(program.start_date, today, program.total_weeks, program.cycle_reset);
     return (
       <section className="relative overflow-hidden rounded-3xl border border-border bg-hero p-6">
         <Moon className="h-9 w-9 text-muted-foreground" />

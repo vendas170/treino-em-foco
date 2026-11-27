@@ -32,7 +32,7 @@ export function useGD() {
     const completedDates = new Set(completed.map((s) => s.session_date));
     const week = program ? currentWeek(program.start_date, new Date(), program.total_weeks) : 0;
     const weekClamped = Math.min(Math.max(week, 1), TOTAL_WEEKS);
-    const todayDay = program ? getProgramDay(program.start_date, today, program.total_weeks) : null;
+    const todayDay = program ? getProgramDay(program.start_date, today, program.total_weeks, program.cycle_reset) : null;
     return {
       profile,
       prefs: readPrefs(profile),

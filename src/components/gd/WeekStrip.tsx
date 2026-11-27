@@ -40,7 +40,9 @@ export function WeekStrip({
   return (
     <div className={cn("grid gap-2", showWeekend ? "grid-cols-7" : "grid-cols-5")}>
       {list.map((d) => {
-        const st = dayState(d, sessionFor(d.date), today);
+        const sess = sessionFor(d.date);
+        const letter = sess?.status === "completed" ? sess.workout_letter : d.letter;
+        const st = dayState(d, sess, today);
         const isToday = d.date === today;
         const content = (
           <>
@@ -58,14 +60,14 @@ export function WeekStrip({
             >
               {st === "completed" ? (
                 <Check className="h-5 w-5" strokeWidth={3} />
-              ) : d.letter ? (
-                d.letter
+              ) : letter ? (
+                letter
               ) : (
                 <Moon className="h-4 w-4" />
               )}
             </span>
             <span className={cn("text-[10px] font-semibold", isToday ? "text-primary" : "text-muted-foreground")}>
-              {d.letter ? (st === "completed" ? d.letter : isToday ? "HOJE" : d.date.slice(8)) : "—"}
+              {letter ? (st === "completed" ? letter : isToday ? "HOJE" : d.date.slice(8)) : "—"}
             </span>
           </>
         );
@@ -75,7 +77,7 @@ export function WeekStrip({
             to="/treino/$data"
             params={{ data: d.date }}
             className="flex flex-col items-center gap-1.5"
-            aria-label={`${WD[d.weekday]} — Treino ${d.letter} — ${STATE_LABEL[st]}`}
+            aria-label={`${WD[d.weekday]} — Treino ${letter} — ${STATE_LABEL[st]}`}
           >
             {content}
           </Link>

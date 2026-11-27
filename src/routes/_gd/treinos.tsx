@@ -1,10 +1,14 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { ChevronRight } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { ChevronRight, RotateCcw } from "lucide-react";
+import { toast } from "sonner";
 import { AppShell } from "@/components/gd/AppShell";
+import { ConfirmDialog } from "@/components/gd/ConfirmDialog";
 import { PageHeader, ProfileButton } from "@/components/gd/PageHeader";
+import { Button } from "@/components/ui/button";
 import { useGD } from "@/hooks/use-gd";
-import { ensureAppData } from "@/lib/data";
+import { ensureAppData, resetWorkoutCycle } from "@/lib/data";
 import { LETTERS, PHASES, WORKOUTS, getExercises, getPhase } from "@/lib/program-data";
 import { cn } from "@/lib/utils";
 
@@ -28,9 +32,24 @@ export const Route = createFileRoute("/_gd/treinos")({
 });
 
 function Workouts() {
-  const { phase, profile, todayDay } = useGD();
+  const qc = useQueryClient();
+  const { phase, profile, todayDay, today } = useGD();
   const [sel, setSel] = useState(phase);
+  const [confirmReset, setConfirmReset] = useState(false);
   const ph = getPhase(sel);
+
+  async function handleResetCycle() {
+    const reset = resetWorkoutCycle(today);
+    setConfirmReset(false);
+    if (!reset) {
+      toast.error("Não há próximo treino programado para reiniciar.");
+      return;
+    }
+    await qc.invalidateQueries({ queryKey: ["program"] });
+    await qc.invalidateQueries({ queryKey: ["sessions"] });
+    toast.success("Ciclo reiniciado. O próximo treino agora é o Treino A.");
+  }
+
   return (
     <div>
       <PageHeader eyebrow="Divisão A–E" title="Treinos" right={<ProfileButton name={profile?.display_name} />} />
@@ -91,6 +110,15 @@ function Workouts() {
           );
         })}
       </ul>
+      <Button
+        type="button"
+        variant="outline-neon"
+        size="xl"
+        className="mt-5 w-full font-display text-lg font-bold uppercase tracking-wider"
+        onClick={() => setConfirmReset(true)}
+      >
+        <RotateCcw className="!h-5 !w-5" /> Reiniciar ciclo
+      </Button>
       <Link to="/programa" className="mt-5 flex items-center justify-between rounded-2xl border border-border bg-card px-4 py-4">
         <div>
           <p className="eyebrow">Periodização e recomendações</p>
@@ -98,6 +126,15 @@ function Workouts() {
         </div>
         <ChevronRight className="h-5 w-5 text-primary" />
       </Link>
+      <ConfirmDialog
+        open={confirmReset}
+        onOpenChange={setConfirmReset}
+        title="Reiniciar ciclo?"
+        description="Tem certeza que deseja reiniciar o ciclo de treinos? O próximo treino voltará a ser o Treino A. Seu histórico e suas datas serão preservados."
+        confirmLabel="Reiniciar ciclo"
+        cancelLabel="Cancelar"
+        onConfirm={handleResetCycle}
+      />
     </div>
   );
 }

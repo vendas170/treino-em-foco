@@ -11,7 +11,7 @@ import { WorkoutHeader } from "@/components/gd/WorkoutHeader";
 import { Button } from "@/components/ui/button";
 import { useGD, useSessionActions } from "@/hooks/use-gd";
 import { ensureAppData } from "@/lib/data";
-import { getExercises } from "@/lib/program-data";
+import { getExercises, type WorkoutLetter } from "@/lib/program-data";
 import { fromISODate, getProgramDay } from "@/lib/schedule";
 
 export const Route = createFileRoute("/_gd/treino/$data")({
@@ -44,7 +44,12 @@ function SessionScreen() {
   if (!program) return null;
 
   const valid = /^\d{4}-\d{2}-\d{2}$/.test(data);
-  const day = valid ? getProgramDay(program.start_date, data, program.total_weeks) : null;
+  const baseDay = valid ? getProgramDay(program.start_date, data, program.total_weeks, program.cycle_reset) : null;
+  const existingSession = baseDay ? sessionFor(baseDay.date) : undefined;
+  const day =
+    baseDay && existingSession?.status === "completed"
+      ? { ...baseDay, letter: existingSession.workout_letter as WorkoutLetter }
+      : baseDay;
   const dateLabel = valid ? format(fromISODate(data), "EEEE, d 'de' MMMM", { locale: ptBR }) : "";
 
   if (!day || day.kind !== "training" || !day.letter || !day.phase) {

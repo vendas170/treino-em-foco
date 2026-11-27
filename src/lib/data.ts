@@ -1,6 +1,6 @@
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import type { WorkoutLetter } from "./program-data";
-import type { ProgramDay } from "./schedule";
+import { computeCycleReset, type CycleReset, type ProgramDay } from "./schedule";
 
 /*
  * Armazenamento pessoal, sem login: todos os registros ficam salvos no navegador
@@ -27,6 +27,7 @@ export interface ProgramRow {
   status: "active" | "archived";
   archived_at: string | null;
   created_at: string;
+  cycle_reset?: CycleReset | null;
 }
 export interface SessionRow {
   id: string;
@@ -174,6 +175,25 @@ export function startProgram(startDate: string): ProgramRow {
   return program;
 }
 
+/** Reinicia apenas a sequência de treinos para que o próximo treino volte a ser o Treino A, preservando datas e histórico. */
+export function resetWorkoutCycle(today: string): CycleReset | null {
+  let result: CycleReset | null = null;
+  update((s) => {
+    const active = s.programs.find((p) => p.status === "active");
+    if (!active) return;
+    const todaySession = activeSessionFor(s.sessions, active.id, today);
+    const reset = computeCycleReset(active.start_date, today, todaySession?.status === "completed", active.total_weeks);
+    if (!reset) return;
+    active.cycle_reset = reset;
+    if (todaySession && todaySession.status === "in_progress" && todaySession.session_date === reset.fromDate) {
+      todaySession.workout_letter = "A";
+      todaySession.updated_at = nowISO();
+    }
+    result = reset;
+  });
+  return result;
+}
+
 /* ---------- regras de sessão ---------- */
 
 /** Sessão válida (não anulada) do programa ativo para a data. */
@@ -286,7 +306,14 @@ function parseStore(input: unknown): Store {
   };
   const programs = o.programs.filter(
     (p): p is ProgramRow => !!p && isStr(p.id) && isDate(p.start_date) && (p.status === "active" || p.status === "archived"),
-  );
+  ).map((p) => {
+    const cr = p.cycle_reset;
+    const validReset =
+      cr && isDate(cr.fromDate) && typeof cr.offset === "number" && Number.isInteger(cr.offset) && cr.offset >= 0 && cr.offset < 5
+        ? { fromDate: cr.fromDate, offset: cr.offset }
+        : undefined;
+    return validReset ? { ...p, cycle_reset: validReset } : { ...p, cycle_reset: null };
+  });
   const sessions = o.sessions.filter(
     (s): s is SessionRow =>
       !!s &&

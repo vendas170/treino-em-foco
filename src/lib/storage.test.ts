@@ -4,6 +4,7 @@ import {
   exportBackup,
   importBackup,
   loadStore,
+  resetWorkoutCycle,
   saveSession,
   startProgram,
   LOCAL_USER_ID,
@@ -65,5 +66,22 @@ describe("armazenamento sem login", () => {
   it("recusa arquivo de backup inválido", () => {
     expect(() => importBackup("{}")).toThrow();
     expect(() => importBackup("not json")).toThrow();
+  });
+
+  it("reiniciar ciclo salva no aparelho, preserva start_date e histórico, e sobrevive ao backup", () => {
+    const p = startProgram(START);
+    saveSession(complete(p.id, "2026-11-17")); // Treino B concluído ontem
+    const reset = resetWorkoutCycle(TODAY); // Hoje seria C, vira A
+    expect(reset).toEqual({ fromDate: TODAY, offset: 3 });
+    const reloaded = loadStore();
+    expect(reloaded.programs[0]?.start_date).toBe(START);
+    expect(reloaded.programs[0]?.cycle_reset).toEqual({ fromDate: TODAY, offset: 3 });
+    expect(reloaded.sessions).toHaveLength(1);
+    expect(reloaded.sessions[0]?.workout_letter).toBe("B");
+
+    const file = exportBackup();
+    localStorage.clear();
+    importBackup(file);
+    expect(loadStore().programs[0]?.cycle_reset).toEqual({ fromDate: TODAY, offset: 3 });
   });
 });

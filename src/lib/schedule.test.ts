@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   TOTAL_TRAINING_DAYS,
   completionPercent,
+  computeCycleReset,
   currentWeek,
   getProgramDay,
   getWeekDays,
+  nextTrainingDay,
   normalizeStartDate,
   scheduledTrainingDaysUntil,
   trainingStreak,
@@ -66,5 +68,39 @@ describe("programa", () => {
     expect(trainingStreak(START, new Date(2026, 10, 23), done)).toBe(3);
     // terça 24 ainda sem registro não quebra
     expect(trainingStreak(START, new Date(2026, 10, 24), done)).toBe(3);
+  });
+});
+
+describe("reiniciar ciclo", () => {
+  it("volta para o Treino A a partir de qualquer letra (B, C, D, E) sem alterar dias anteriores", () => {
+    for (const [date, expectedBefore] of [
+      ["2026-11-17", "B"],
+      ["2026-11-18", "C"],
+      ["2026-11-19", "D"],
+      ["2026-11-20", "E"],
+    ] as const) {
+      expect(getProgramDay(START, date).letter).toBe(expectedBefore);
+      const reset = computeCycleReset(START, date, false);
+      expect(reset).not.toBeNull();
+      expect(getProgramDay(START, date, 16, reset).letter).toBe("A");
+      // segunda-feira anterior continua A
+      expect(getProgramDay(START, "2026-11-16", 16, reset).letter).toBe("A");
+    }
+  });
+
+  it("se o treino de hoje já foi concluído, o próximo dia de treino vira Treino A e hoje permanece intacto", () => {
+    const reset = computeCycleReset(START, "2026-11-18", true);
+    expect(reset?.fromDate).toBe("2026-11-19");
+    expect(getProgramDay(START, "2026-11-18", 16, reset).letter).toBe("C");
+    expect(getProgramDay(START, "2026-11-19", 16, reset).letter).toBe("A");
+    expect(getProgramDay(START, "2026-11-20", 16, reset).letter).toBe("B");
+  });
+
+  it("em dia de descanso, o próximo treino (segunda-feira) vira Treino A", () => {
+    const reset = computeCycleReset(START, "2026-11-21", false);
+    expect(reset?.fromDate).toBe("2026-11-23");
+    expect(nextTrainingDay(START, "2026-11-21", 16, reset)?.letter).toBe("A");
+    expect(getProgramDay(START, "2026-11-23", 16, reset).letter).toBe("A");
+    expect(getProgramDay(START, "2026-11-24", 16, reset).letter).toBe("B");
   });
 });
